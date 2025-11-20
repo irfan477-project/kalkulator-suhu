@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kalkulator Pengukur Suhu</title>
+  <style>
+    :root { --bg:#0f172a; --card:#111827; --text:#e5e7eb; --muted:#94a3b8; --accent:#22c55e; --err:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(120deg,#0f172a,#1f2937); color:var(--text); }
+    .container { max-width: 720px; margin: 6vh auto; padding: 24px; }
+    .card { background: var(--card); border: 1px solid #1f2937; border-radius: 14px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    h1 { font-size: 1.6rem; margin: 0 0 8px; }
+    p.desc { color: var(--muted); margin: 0 0 20px; }
+    .grid { display:grid; grid-template-columns: 1fr; gap:16px; }
+    @media (min-width:640px){ .grid { grid-template-columns: 2fr 1fr; } }
+    label { display:block; font-size: .9rem; color: var(--muted); margin-bottom:6px; }
+    input[type="number"], select {
+      width:100%; padding:10px 12px; border-radius:10px; border:1px solid #293241;
+      background:#0b1220; color:var(--text); outline:none;
+    }
+    input[type="number"]:focus, select:focus { border-color:#334155; box-shadow: 0 0 0 3px rgba(34,197,94,0.18); }
+    .row { display:flex; gap:12px; }
+    .row > div { flex:1; }
+    .buttons { display:flex; gap:12px; margin-top:10px; flex-wrap:wrap; }
+    button {
+      flex:1; min-width:150px; padding:10px 14px; border:1px solid #334155; border-radius:10px;
+      background:#0b1220; color:var(--text); cursor:pointer;
+    }
+    button.primary { background: linear-gradient(90deg,#16a34a,#22c55e); border:none; color:#062f1e; font-weight:600; }
+    button:hover { filter: brightness(1.06); }
+    .results { margin-top:18px; padding:14px; border-radius:10px; background:#0b1220; border:1px solid #1f2937; }
+    .res-grid { display:grid; grid-template-columns: 1fr; gap:10px; }
+    @media (min-width:480px){ .res-grid { grid-template-columns: repeat(3,1fr); } }
+    .res-item { padding:10px; border-radius:10px; background:#0a0f1a; border:1px solid #1f2937; }
+    .res-item h3 { margin:0 0 6px; font-size:1rem; color:var(--muted); }
+    .res-item .val { font-size:1.3rem; font-weight:700; }
+    .err { color: var(--err); margin-top:8px; min-height: 20px; }
+    footer { margin-top:24px; text-align:center; color:var(--muted); font-size:.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Kalkulator Pengukur Suhu</h1>
+      <p class="desc">Konversi cepat antara Celsius (°C), Fahrenheit (°F), dan Kelvin (K).</p>
+
+      <div class="grid">
+        <div>
+          <label for="value">Nilai suhu</label>
+          <input id="value" type="number" step="any" placeholder="Contoh: 36.6">
+
+          <div class="row" style="margin-top:12px;">
+            <div>
+              <label for="from">Dari satuan</label>
+              <select id="from">
+                <option value="C">Celsius (°C)</option>
+                <option value="F">Fahrenheit (°F)</option>
+                <option value="K">Kelvin (K)</option>
+              </select>
+            </div>
+            <div>
+              <label for="to">Ke satuan (opsional)</label>
+              <select id="to">
+                <option value="ALL">Tampilkan semua</option>
+                <option value="C">Celsius (°C)</option>
+                <option value="F">Fahrenheit (°F)</option>
+                <option value="K">Kelvin (K)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="buttons">
+            <button class="primary" id="convert">Konversi</button>
+            <button id="swap">Tukar satuan</button>
+            <button id="clear">Bersihkan</button>
+          </div>
+          <div class="err" id="error"></div>
+        </div>
+
+        <div class="results" id="results">
+          <div class="res-grid">
+            <div class="res-item">
+              <h3>Celsius (°C)</h3>
+              <div class="val" id="outC">—</div>
+            </div>
+            <div class="res-item">
+              <h3>Fahrenheit (°F)</h3>
+              <div class="val" id="outF">—</div>
+            </div>
+            <div class="res-item">
+              <h3>Kelvin (K)</h3>
+              <div class="val" id="outK">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>Tip: tekan F12 → Console untuk melihat log perhitungan.</footer>
+    </div>
+  </div>
+
+  <script>
+    const valueEl = document.getElementById('value');
+    const fromEl  = document.getElementById('from');
+    const toEl    = document.getElementById('to');
+    const errorEl = document.getElementById('error');
+
+    const outC = document.getElementById('outC');
+    const outF = document.getElementById('outF');
+    const outK = document.getElementById('outK');
+
+    function format(num) {
+      if (!isFinite(num)) return '—';
+      // Tampilkan 4 digit signifikan, hilangkan trailing zero saat mungkin
+      const s = Number.parseFloat(num).toFixed(4);
+      return s.replace(/\.?0+$/, '');
+    }
+
+    function toCelsius(val, unit) {
+      switch (unit) {
+        case 'C': return val;
+        case 'F': return (val - 32) * 5/9;
+        case 'K': return val - 273.15;
+        default:  return NaN;
+      }
+    }
+
+    function fromCelsius(c, unit) {
+      switch (unit) {
+        case 'C': return c;
+        case 'F': return (c * 9/5) + 32;
+        case 'K': return c + 273.15;
+        default:  return NaN;
+      }
+    }
+
+    function convert() {
+      errorEl.textContent = '';
+      const raw = valueEl.value.trim();
+      if (raw === '') {
+        errorEl.textContent = 'Masukkan nilai suhu terlebih dahulu.';
+        return;
+      }
+      const val = Number(raw);
+      if (!isFinite(val)) {
+        errorEl.textContent = 'Nilai tidak valid. Gunakan angka (boleh desimal).';
+        return;
+      }
+
+      const c = toCelsius(val, fromEl.value);
+      if (!isFinite(c)) {
+        errorEl.textContent = 'Satuan asal tidak dikenal.';
+        return;
+      }
+
+      console.log('[Konversi] input=', val, fromEl.value, '→ Celsius=', c);
+
+      const target = toEl.value;
+      // Hitung semua dulu
+      const cOut = c;
+      const fOut = fromCelsius(c, 'F');
+      const kOut = fromCelsius(c, 'K');
+
+      // Tampilkan sesuai pilihan
+      if (target === 'ALL') {
+        outC.textContent = format(cOut);
+        outF.textContent = format(fOut);
+        outK.textContent = format(kOut);
+      } else {
+        outC.textContent = target === 'C' ? format(fromCelsius(c, 'C')) : '—';
+        outF.textContent = target === 'F' ? format(fOut) : '—';
+        outK.textContent = target === 'K' ? format(kOut) : '—';
+      }
+    }
+
+    function swapUnits() {
+      const from = fromEl.value;
+      const to = toEl.value;
+      if (to === 'ALL') {
+        // Jika ALL, tukar ke satuan berbeda agar masuk akal
+        toEl.value = from;
+        fromEl.value = (from === 'C') ? 'F' : (from === 'F') ? 'K' : 'C';
+      } else {
+        fromEl.value = to;
+        toEl.value = from;
+      }
+    }
+
+    function clearAll() {
+      valueEl.value = '';
+      errorEl.textContent = '';
+      outC.textContent = '—';
+      outF.textContent = '—';
+      outK.textContent = '—';
+    }
+
+    document.getElementById('convert').addEventListener('click', convert);
+    document.getElementById('swap').addEventListener('click', swapUnits);
+    document.getElementById('clear').addEventListener('click', clearAll);
+
+    // Enter untuk konversi
+    valueEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') convert();
+    });
+  </script>
+</body>
+</html>
